@@ -1,4 +1,4 @@
-const CACHE_NAME = 'ouvido-e-braco-pwa-v1';
+const CACHE_NAME = 'ouvido-e-braco-pwa-v2';
 const ASSETS = [
   './',
   './index.html',

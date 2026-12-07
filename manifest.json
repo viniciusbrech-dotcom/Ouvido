@@ -1,7 +1,7 @@
 {
   "name": "Ouvido & Braço — Audiopercepção e Guitarra",
   "short_name": "Ouvido & Braço",
-  "description": "Treinador 100% offline com mapa do braço de guitarra, percepção de intervalos e acordes, e treinador de frequências EQ com ruído rosa.",
+  "description": "Treinador 100% offline com mapa do braço de guitarra, adivinhação de notas musicais, intervalos, acordes e treinador de frequências EQ.",
   "lang": "pt-BR",
   "start_url": "./index.html",
   "scope": "./",
