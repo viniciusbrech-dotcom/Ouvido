@@ -1,0 +1,2579 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0A0F1A" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Ouvido & Braço" />
+  <meta name="description" content="Treinador offline de mapa do braço de guitarra, percepção de intervalos e acordes, e treinador de frequências EQ." />
+  <title>Ouvido & Braço</title>
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icon-180.png" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png" />
+  <style>
+    :root {
+      --bg-top: #0A0F1A;
+      --bg-bottom: #141C2E;
+      --surface: rgba(255, 255, 255, 0.055);
+      --surface-hi: rgba(255, 255, 255, 0.11);
+      --border: rgba(255, 255, 255, 0.10);
+      --accent: #F59E0B;
+      --accent-soft: rgba(245, 158, 11, 0.18);
+      --accent-dark: #0A0F1A;
+      --green: #4ADE80;
+      --red: #FB7185;
+      --amber: #F59E0B;
+      --sky: #38BDF8;
+      --emerald: #10B981;
+      --violet: #C084FC;
+      --text: #F8FAFC;
+      --muted: #94A3B8;
+      --safe-top: env(safe-area-inset-top, 0px);
+      --safe-bottom: env(safe-area-inset-bottom, 0px);
+    }
+
+    body[data-mod="fret"] { --accent: #F59E0B; --accent-soft: rgba(245, 158, 11, 0.18); }
+    body[data-mod="ear"]  { --accent: #10B981; --accent-soft: rgba(16, 185, 129, 0.18); }
+    body[data-mod="eq"]   { --accent: #38BDF8; --accent-soft: rgba(56, 189, 248, 0.18); }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+      -webkit-user-select: none;
+      user-select: none;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+      background: linear-gradient(160deg, var(--bg-top) 0%, var(--bg-bottom) 100%);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", "Segoe UI", Roboto, sans-serif;
+      touch-action: manipulation;
+    }
+
+    .app {
+      max-width: 500px;
+      margin: 0 auto;
+      height: 100dvh;
+      display: flex;
+      flex-direction: column;
+      padding: calc(var(--safe-top) + 8px) 14px calc(var(--safe-bottom) + 10px);
+      gap: 9px;
+    }
+
+    /* Top Bar */
+    .topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      font-weight: 800;
+      font-size: 17.5px;
+      letter-spacing: -0.3px;
+    }
+
+    .brand-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      background: var(--accent);
+      box-shadow: 0 0 10px var(--accent);
+      transition: background 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .top-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      padding: 5px 9px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      font-size: 11.5px;
+      font-weight: 700;
+      font-variant-numeric: tabular-nums;
+      color: var(--text);
+    }
+
+    .pill-offline {
+      color: var(--green);
+      background: rgba(74, 222, 128, 0.13);
+      display: none;
+    }
+    .pill-offline.visible { display: inline-flex; }
+
+    .icon-btn {
+      width: 33px;
+      height: 33px;
+      border-radius: 50%;
+      border: 1px solid var(--border);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+    }
+    .icon-btn:active { transform: scale(0.92); background: rgba(255, 255, 255, 0.18); }
+
+    /* 3-Tab Switcher */
+    .mod-tabs {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .mod-tab {
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.05);
+      color: var(--muted);
+      padding: 7px 4px 6px;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 2px;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .mod-tab .mt-sym {
+      font-size: 13.5px;
+      font-weight: 800;
+      line-height: 1.1;
+    }
+
+    .mod-tab .mt-lbl {
+      font-size: 10px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .mod-tab.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--text);
+    }
+    .mod-tab.active .mt-sym { color: var(--accent); }
+
+    /* Stats Bar */
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .stat-card {
+      background: var(--surface);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 11px;
+      padding: 6px 4px;
+      text-align: center;
+    }
+
+    .stat-val {
+      font-size: 13.5px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.2;
+    }
+
+    .stat-lbl {
+      font-size: 9.5px;
+      color: var(--muted);
+      margin-top: 1px;
+      font-weight: 600;
+    }
+
+    /* Sub-controls */
+    .controls {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+
+    .ctrl-row {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .ctrl-lbl {
+      font-size: 10.5px;
+      font-weight: 700;
+      color: var(--muted);
+      min-width: 46px;
+    }
+
+    .seg-group {
+      flex: 1;
+      display: flex;
+      gap: 5px;
+    }
+
+    .seg-btn {
+      flex: 1;
+      border: 1px solid transparent;
+      border-radius: 9px;
+      background: rgba(255, 255, 255, 0.06);
+      color: rgba(248, 250, 252, 0.78);
+      padding: 6px 3px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+      text-align: center;
+    }
+
+    .seg-btn.active {
+      background: var(--accent);
+      color: var(--accent-dark);
+    }
+
+    .seg-btn.subtle.active {
+      background: rgba(255, 255, 255, 0.20);
+      color: #FFFFFF;
+      border-color: rgba(255, 255, 255, 0.20);
+    }
+
+    /* Scrollable Main Area */
+    .scroll-area {
+      flex: 1;
+      min-height: 0;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+      padding-bottom: 10px;
+    }
+    .scroll-area::-webkit-scrollbar { display: none; }
+
+    /* Main Card */
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 19px;
+      padding: 13px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .timer-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: rgba(0, 0, 0, 0.32);
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 800;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .status-dot {
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: var(--green);
+    }
+    .status-dot.stopped { background: var(--muted); }
+    .status-dot.playing {
+      background: var(--accent);
+      box-shadow: 0 0 8px var(--accent);
+      animation: pulseDot 1s infinite;
+    }
+
+    @keyframes pulseDot {
+      0%, 100% { transform: scale(1); opacity: 1; }
+      50% { transform: scale(1.35); opacity: 0.65; }
+    }
+
+    .tag-badge {
+      display: inline-flex;
+      align-items: center;
+      padding: 4px 8px;
+      border-radius: 999px;
+      font-size: 10.5px;
+      font-weight: 800;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .mini-action-btn {
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 999px;
+      padding: 5px 10px;
+      font-size: 11px;
+      font-weight: 700;
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+    .mini-action-btn:active { transform: scale(0.95); background: rgba(255, 255, 255, 0.16); }
+
+    .prompt-block {
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 3px;
+      padding: 2px 0;
+    }
+
+    .prompt-sub {
+      font-size: 11.5px;
+      font-weight: 700;
+      color: var(--muted);
+    }
+
+    .prompt-main {
+      font-size: 27px;
+      font-weight: 800;
+      letter-spacing: -0.4px;
+      line-height: 1.15;
+    }
+    .prompt-main .hl { color: var(--accent); }
+
+    .hint-box {
+      display: none;
+      padding: 8px 11px;
+      border-radius: 11px;
+      background: rgba(245, 158, 11, 0.13);
+      border: 1px solid rgba(245, 158, 11, 0.30);
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1.4;
+      color: #FEF3C7;
+    }
+    .hint-box.visible { display: block; }
+
+    /* ======================================================
+       FRETBOARD COMPONENT (Tab 1)
+       ====================================================== */
+    .fretboard-shell {
+      display: flex;
+      border-radius: 14px;
+      background: #1B1512;
+      border: 1px solid rgba(245, 158, 11, 0.25);
+      overflow: hidden;
+      box-shadow: inset 0 2px 10px rgba(0, 0, 0, 0.55);
+    }
+
+    .fb-labels {
+      display: flex;
+      flex-direction: column;
+      background: #131826;
+      border-right: 2px solid rgba(255, 255, 255, 0.18);
+      flex-shrink: 0;
+      width: 34px;
+      padding-bottom: 22px;
+    }
+
+    .fb-str-lbl {
+      height: 36px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 12px;
+      font-weight: 800;
+      color: var(--muted);
+      position: relative;
+    }
+
+    .fb-str-lbl.target-str {
+      background: rgba(245, 158, 11, 0.22);
+      color: var(--amber);
+    }
+
+    .fb-scroll {
+      flex: 1;
+      overflow-x: auto;
+      -webkit-overflow-scrolling: touch;
+      position: relative;
+    }
+
+    .fb-grid {
+      display: flex;
+      flex-direction: column;
+      min-width: 100%;
+      width: max-content;
+    }
+
+    .fb-grid.fit-all {
+      width: 100%;
+    }
+
+    .fb-row {
+      display: flex;
+      height: 36px;
+      position: relative;
+    }
+
+    .fb-row.target-row {
+      background: rgba(245, 158, 11, 0.08);
+    }
+
+    .fb-cell {
+      position: relative;
+      height: 36px;
+      min-width: 48px;
+      flex: 1 0 48px;
+      border-right: 2px solid rgba(203, 213, 225, 0.26);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+      background: transparent;
+      border-top: none;
+      border-bottom: none;
+      border-left: none;
+    }
+
+    .fb-grid.fit-all .fb-cell {
+      min-width: 0;
+      flex: 1 1 0;
+    }
+
+    .fb-cell.nut-cell {
+      min-width: 40px;
+      flex: 0 0 40px;
+      background: rgba(255, 255, 255, 0.05);
+      border-right: 4px solid #E2E8F0;
+    }
+
+    .fb-grid.fit-all .fb-cell.nut-cell {
+      flex: 0.78 1 0;
+      min-width: 34px;
+    }
+
+    /* Visual String Wire */
+    .fb-cell::before {
+      content: '';
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 50%;
+      transform: translateY(-50%);
+      height: var(--wire-h, 2px);
+      background: linear-gradient(180deg, #E2E8F0, #94A3B8);
+      opacity: 0.85;
+      pointer-events: none;
+    }
+
+    .fb-row.target-row .fb-cell::before {
+      background: linear-gradient(180deg, #FDE68A, #F59E0B);
+      opacity: 1;
+      box-shadow: 0 0 6px rgba(245, 158, 11, 0.55);
+    }
+
+    /* Fretboard Inlay Dots */
+    .fb-inlay {
+      position: absolute;
+      width: 8px;
+      height: 8px;
+      border-radius: 50%;
+      background: rgba(248, 250, 252, 0.20);
+      pointer-events: none;
+      z-index: 1;
+    }
+
+    /* Finger Marker */
+    .fb-dot {
+      position: relative;
+      z-index: 3;
+      min-width: 26px;
+      height: 26px;
+      padding: 0 4px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 800;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 2px 6px rgba(0, 0, 0, 0.5);
+      animation: popIn 0.14s ease-out;
+    }
+
+    @keyframes popIn {
+      from { transform: scale(0.5); opacity: 0; }
+      to { transform: scale(1); opacity: 1; }
+    }
+
+    .fb-dot.root   { background: var(--sky); color: #082F49; border: 2px solid #E0F2FE; }
+    .fb-dot.ok     { background: var(--green); color: #052E16; border: 2px solid #DCFCE7; }
+    .fb-dot.err    { background: var(--red); color: #4C0519; border: 2px solid #FFE4E6; }
+    .fb-dot.answer { background: rgba(74, 222, 128, 0.32); color: #DCFCE7; border: 1.5px solid var(--green); }
+    .fb-dot.free   { background: var(--amber); color: #1C1917; border: 2px solid #FEF3C7; }
+    .fb-dot.echo   { background: rgba(245, 158, 11, 0.28); color: #FDE68A; border: 1.5px solid var(--amber); }
+
+    .fb-nums {
+      display: flex;
+      height: 22px;
+      background: #131826;
+      border-top: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .fb-num {
+      min-width: 48px;
+      flex: 1 0 48px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 10px;
+      font-weight: 700;
+      color: var(--muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .fb-grid.fit-all .fb-num { min-width: 0; flex: 1 1 0; }
+    .fb-num.nut-num { min-width: 40px; flex: 0 0 40px; }
+    .fb-grid.fit-all .fb-num.nut-num { flex: 0.78 1 0; min-width: 34px; }
+    .fb-num.marker-fret { color: var(--amber); font-weight: 800; }
+
+    .fb-scroll-tip {
+      font-size: 10.5px;
+      color: var(--muted);
+      text-align: center;
+    }
+
+    .free-readout {
+      background: rgba(0, 0, 0, 0.28);
+      border: 1px solid rgba(245, 158, 11, 0.25);
+      border-radius: 13px;
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .free-note-big {
+      font-size: 26px;
+      font-weight: 900;
+      color: var(--amber);
+      line-height: 1;
+    }
+    .free-note-meta {
+      font-size: 12px;
+      color: var(--muted);
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.4;
+    }
+
+    /* ======================================================
+       EAR TRAINER & EQ CONTROLS (Tabs 2 & 3)
+       ====================================================== */
+    .audio-play-row {
+      display: flex;
+      gap: 8px;
+    }
+
+    .btn-play-main {
+      flex: 1;
+      height: 50px;
+      border-radius: 14px;
+      border: none;
+      background: var(--accent);
+      color: var(--accent-dark);
+      font-size: 15.5px;
+      font-weight: 800;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      transition: transform 0.09s ease;
+    }
+    .btn-play-main:active { transform: scale(0.97); }
+    .btn-play-main.secondary {
+      background: rgba(255, 255, 255, 0.10);
+      color: var(--text);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+    }
+
+    .btn-ab {
+      flex: 1;
+      height: 50px;
+      border-radius: 14px;
+      border: 1.5px solid rgba(255, 255, 255, 0.16);
+      background: rgba(255, 255, 255, 0.08);
+      color: var(--text);
+      font-size: 13.5px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      line-height: 1.15;
+      transition: background 0.14s ease, border-color 0.14s ease;
+    }
+    .btn-ab.eq-on {
+      background: rgba(56, 189, 248, 0.22);
+      border-color: var(--sky);
+      color: #E0F2FE;
+    }
+    .btn-ab.eq-off {
+      background: rgba(148, 163, 184, 0.16);
+      border-color: rgba(148, 163, 184, 0.45);
+      color: #E2E8F0;
+    }
+    .btn-ab small {
+      font-size: 10px;
+      font-weight: 700;
+      opacity: 0.85;
+    }
+
+    /* EQ Canvas */
+    .eq-canvas-wrap {
+      width: 100%;
+      height: 118px;
+      border-radius: 13px;
+      background: #080D17;
+      border: 1px solid rgba(56, 189, 248, 0.22);
+      overflow: hidden;
+      position: relative;
+    }
+    .eq-canvas-wrap canvas {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    /* Choice Grids (Ear & EQ) */
+    .choices-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 8px;
+    }
+    .choices-grid.cols-3 {
+      grid-template-columns: repeat(3, 1fr);
+      gap: 7px;
+    }
+    .choices-grid.cols-5 {
+      grid-template-columns: repeat(5, 1fr);
+      gap: 6px;
+    }
+
+    .opt-btn {
+      min-height: 48px;
+      padding: 8px 6px;
+      border-radius: 13px;
+      border: 1px solid rgba(255, 255, 255, 0.11);
+      background: rgba(255, 255, 255, 0.075);
+      color: var(--text);
+      font-size: 13.5px;
+      font-weight: 800;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      text-align: center;
+      transition: transform 0.08s ease, background 0.12s ease;
+    }
+    .opt-btn:active { transform: scale(0.96); background: rgba(255, 255, 255, 0.18); }
+    .opt-btn small {
+      font-size: 10px;
+      font-weight: 600;
+      color: var(--muted);
+    }
+
+    .choices-grid.cols-3 .opt-btn {
+      min-height: 44px;
+      font-size: 12.5px;
+    }
+    .choices-grid.cols-5 .opt-btn {
+      min-height: 46px;
+      font-size: 12px;
+      padding: 6px 2px;
+    }
+
+    /* Feedback Card */
+    .feedback-card {
+      background: var(--surface);
+      border-radius: 19px;
+      padding: 14px;
+      border: 1.5px solid var(--border);
+      display: none;
+      flex-direction: column;
+      gap: 10px;
+      animation: fadeSlide 0.2s ease-out;
+    }
+    .feedback-card.visible { display: flex; }
+    .feedback-card.correct { border-color: rgba(74, 222, 128, 0.50); }
+    .feedback-card.wrong { border-color: rgba(251, 113, 133, 0.50); }
+
+    @keyframes fadeSlide {
+      from { opacity: 0; transform: translateY(6px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    .verdict-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .verdict-badge {
+      font-size: 15.5px;
+      font-weight: 800;
+    }
+    .verdict-badge.ok { color: var(--green); }
+    .verdict-badge.err { color: var(--red); }
+
+    .compare-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 7px;
+    }
+    .cmp-box {
+      background: rgba(0, 0, 0, 0.28);
+      border-radius: 10px;
+      padding: 8px 7px;
+      text-align: center;
+    }
+    .cmp-lbl { font-size: 10px; color: var(--muted); margin-bottom: 2px; }
+    .cmp-val { font-size: 13.5px; font-weight: 800; font-variant-numeric: tabular-nums; }
+
+    .detail-box {
+      background: rgba(255, 255, 255, 0.045);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 12px;
+      padding: 10px 12px;
+      font-size: 12.5px;
+      line-height: 1.45;
+      color: rgba(248, 250, 252, 0.92);
+    }
+    .detail-box strong { color: var(--accent); }
+
+    .compare-audio-row {
+      display: none;
+      gap: 7px;
+    }
+    .compare-audio-row.visible { display: flex; }
+
+    .btn-next {
+      width: 100%;
+      height: 48px;
+      border-radius: 13px;
+      border: none;
+      background: var(--accent);
+      color: var(--accent-dark);
+      font-size: 15.5px;
+      font-weight: 800;
+      cursor: pointer;
+    }
+    .btn-next:active { transform: scale(0.98); }
+
+    .ios-audio-note {
+      font-size: 10.5px;
+      color: var(--muted);
+      text-align: center;
+      padding: 2px 4px;
+    }
+
+    /* History Modal */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(2, 6, 23, 0.78);
+      backdrop-filter: blur(6px);
+      -webkit-backdrop-filter: blur(6px);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      z-index: 60;
+    }
+    .modal-backdrop.open { display: flex; }
+
+    .modal-sheet {
+      width: 100%;
+      max-width: 500px;
+      max-height: 80dvh;
+      background: #101726;
+      border-top: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 24px 24px 0 0;
+      padding: 16px 16px calc(var(--safe-bottom) + 16px);
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+    }
+
+    .modal-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .modal-title { font-size: 17px; font-weight: 800; }
+    .modal-actions { display: flex; gap: 10px; }
+
+    .text-btn {
+      border: none;
+      background: transparent;
+      font-size: 13.5px;
+      font-weight: 700;
+      cursor: pointer;
+      padding: 4px 6px;
+    }
+    .text-btn.danger { color: var(--red); }
+    .text-btn.accent { color: var(--accent); }
+
+    .history-list {
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      min-height: 120px;
+    }
+    .history-empty {
+      text-align: center;
+      color: var(--muted);
+      font-size: 13.5px;
+      padding: 36px 12px;
+    }
+    .history-item {
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid rgba(255, 255, 255, 0.06);
+      border-radius: 13px;
+      padding: 9px 11px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 9px;
+    }
+    .h-left { display: flex; align-items: center; gap: 9px; min-width: 0; }
+    .h-dot { width: 9px; height: 9px; border-radius: 50%; flex-shrink: 0; }
+    .h-dot.ok { background: var(--green); }
+    .h-dot.err { background: var(--red); }
+    .h-main { font-size: 13.5px; font-weight: 800; }
+    .h-sub { font-size: 11px; color: var(--muted); }
+    .h-right { text-align: right; flex-shrink: 0; font-variant-numeric: tabular-nums; }
+    .h-time { font-size: 12px; font-weight: 800; }
+    .h-mod { font-size: 10px; color: var(--muted); font-weight: 700; }
+  </style>
+</head>
+<body data-mod="fret">
+  <div class="app">
+    <!-- Top Bar -->
+    <header class="topbar">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <span>Ouvido & Braço</span>
+      </div>
+      <div class="top-actions">
+        <span id="offlineBadge" class="pill pill-offline" title="Pronto para uso sem internet">● Offline</span>
+        <span class="pill" title="Recorde geral de sequência">🔥 <span id="bestStreakVal">0</span></span>
+        <button id="openHistoryBtn" class="icon-btn" aria-label="Histórico">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
+            <path d="M3 3v5h5" />
+            <path d="M12 7v5l3 2" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- 3-Module Switcher -->
+    <nav class="mod-tabs" id="modTabs" aria-label="Módulos">
+      <button class="mod-tab active" data-mod="fret">
+        <span class="mt-sym">🎸 Braço</span>
+        <span class="mt-lbl">Notas & Intervalos</span>
+      </button>
+      <button class="mod-tab" data-mod="ear">
+        <span class="mt-sym">♫ Ouvido</span>
+        <span class="mt-lbl">Intervalos & Acordes</span>
+      </button>
+      <button class="mod-tab" data-mod="eq">
+        <span class="mt-sym">∿ EQ / Hz</span>
+        <span class="mt-lbl">Frequências</span>
+      </button>
+    </nav>
+
+    <!-- Stats Row -->
+    <section class="stats-grid" aria-label="Estatísticas">
+      <div class="stat-card">
+        <div class="stat-val" id="statStreak" style="color: var(--amber);">0</div>
+        <div class="stat-lbl">Sequência</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val" id="statAcc" style="color: var(--green);">0%</div>
+        <div class="stat-lbl">Acertos</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val" id="statAvg" style="color: var(--accent);">–</div>
+        <div class="stat-lbl">Tempo méd.</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-val" id="statTotal">0</div>
+        <div class="stat-lbl">Neste modo</div>
+      </div>
+    </section>
+
+    <!-- Dynamic Controls -->
+    <section class="controls" id="controlsContainer"></section>
+
+    <!-- Main Scrollable Area -->
+    <main class="scroll-area" id="scrollArea">
+      <!-- Interactive Stage Card -->
+      <section class="card" id="stageCard">
+        <div class="card-header">
+          <div class="header-left">
+            <div class="timer-pill" id="timerPill">
+              <span id="statusDot" class="status-dot"></span>
+              <span id="timerText">00,0 s</span>
+            </div>
+            <span id="questionBadge" class="tag-badge"></span>
+          </div>
+          <button id="hintHeaderBtn" class="mini-action-btn">💡 Dica</button>
+        </div>
+
+        <div class="prompt-block">
+          <div id="promptSub" class="prompt-sub"></div>
+          <div id="promptMain" class="prompt-main"></div>
+        </div>
+
+        <div id="hintBox" class="hint-box"></div>
+
+        <!-- TAB 1: FRETBOARD CONTAINER -->
+        <div id="fretArea" style="display:flex; flex-direction:column; gap:8px;">
+          <div id="fretAudioRow" class="audio-play-row" style="display:none;">
+            <button id="fretPlayRootBtn" class="btn-play-main secondary" style="height:40px; font-size:13.5px;">▶ Ouvir tônica</button>
+          </div>
+          <div class="fretboard-shell">
+            <div class="fb-labels" id="fbLabels"></div>
+            <div class="fb-scroll" id="fbScroll">
+              <div class="fb-grid" id="fbGrid"></div>
+            </div>
+          </div>
+          <div id="fbScrollTip" class="fb-scroll-tip" style="display:none;">← Deslize o braço horizontalmente para ver até a casa 15 →</div>
+          <div id="freeReadout" class="free-readout" style="display:none;">
+            <div>
+              <div style="font-size:10.5px; color:var(--muted); font-weight:700;">NOTA TOCADA</div>
+              <div id="freeNoteBig" class="free-note-big">–</div>
+            </div>
+            <div id="freeNoteMeta" class="free-note-meta">Toque em qualquer casa<br/>para ouvir e ver a frequência</div>
+          </div>
+        </div>
+
+        <!-- TAB 2: EAR TRAINER AUDIO BUTTONS -->
+        <div id="earArea" style="display:none; flex-direction:column; gap:8px;">
+          <div class="audio-play-row">
+            <button id="earPlayBtn" class="btn-play-main">▶ Ouvir som</button>
+            <button id="earSlowBtn" class="btn-play-main secondary" style="flex:0 0 118px; font-size:13px;">Arpejo</button>
+          </div>
+        </div>
+
+        <!-- TAB 3: EQ TRAINER CANVAS & A/B CONTROLS -->
+        <div id="eqArea" style="display:none; flex-direction:column; gap:9px;">
+          <div class="eq-canvas-wrap">
+            <canvas id="eqCanvas"></canvas>
+          </div>
+          <div class="audio-play-row">
+            <button id="eqTogglePlayBtn" class="btn-play-main">▶ Tocar áudio</button>
+            <button id="eqAbBtn" class="btn-ab eq-on">
+              <span id="eqAbTitle">EQ: LIGADO (B)</span>
+              <small id="eqAbSub">Toque para comparar A/B</small>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Choices Area (for Tabs 2 & 3) -->
+      <section id="choicesSection" style="display:none; flex-direction:column; gap:8px;">
+        <div id="choicesGrid" class="choices-grid"></div>
+      </section>
+
+      <!-- Feedback Card -->
+      <section id="feedbackCard" class="feedback-card" aria-live="polite">
+        <div class="verdict-row">
+          <div id="verdictBadge" class="verdict-badge ok">✓ Na mosca!</div>
+          <div id="verdictTime" style="font-size: 13px; font-weight: 700; color: var(--muted); font-variant-numeric: tabular-nums;">00,0 s</div>
+        </div>
+
+        <div id="compareGrid" class="compare-grid"></div>
+        <div id="detailBox" class="detail-box"></div>
+
+        <div id="compareAudioRow" class="compare-audio-row">
+          <button id="replayCorrectBtn" class="btn-play-main secondary" style="height:40px; font-size:12.5px;">▶ Ouvir correta</button>
+          <button id="replayUserBtn" class="btn-play-main secondary" style="height:40px; font-size:12.5px; display:none;">▶ Ouvir sua escolha</button>
+        </div>
+
+        <button id="nextBtn" class="btn-next">Próximo desafio →</button>
+      </section>
+
+      <div class="ios-audio-note">No iPhone, desative a chave física de Silencioso para ouvir o sintetizador (fones de ouvido recomendados no modo EQ).</div>
+    </main>
+  </div>
+
+  <!-- History Modal -->
+  <div id="historyModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="historyTitle">
+    <div class="modal-sheet">
+      <div class="modal-header">
+        <div id="historyTitle" class="modal-title">Histórico de Treino</div>
+        <div class="modal-actions">
+          <button id="resetStatsBtn" class="text-btn danger">Zerar</button>
+          <button id="closeHistoryBtn" class="text-btn accent">Fechar</button>
+        </div>
+      </div>
+      <div id="historyList" class="history-list"></div>
+    </div>
+  </div>
+
+  <script>
+    (() => {
+      const STORAGE_KEY = 'ouvido_e_braco_pwa_v1';
+
+      // ================================================================
+      // MUSICAL & ACOUSTIC DATA
+      // ================================================================
+      const NOTES_SHARP = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+      const NOTES_FLAT  = ['C', 'Db', 'D', 'Eb', 'E', 'F', 'Gb', 'G', 'Ab', 'A', 'Bb', 'B'];
+      const NOTES_PT    = ['Dó', 'Dó#/Réb', 'Ré', 'Ré#/Mib', 'Mi', 'Fá', 'Fá#/Solb', 'Sol', 'Sol#/Láb', 'Lá', 'Lá#/Sib', 'Si'];
+
+      // Standard Guitar Tuning (visual top to bottom: 1st high e -> 6th low E)
+      const STRINGS = [
+        { num: 1, label: 'e', full: '1ª corda (Mi agudo)', openMidi: 64, wireH: 1.4 },
+        { num: 2, label: 'B', full: '2ª corda (Si)',       openMidi: 59, wireH: 1.7 },
+        { num: 3, label: 'G', full: '3ª corda (Sol)',      openMidi: 55, wireH: 2.1 },
+        { num: 4, label: 'D', full: '4ª corda (Ré)',       openMidi: 50, wireH: 2.5 },
+        { num: 5, label: 'A', full: '5ª corda (Lá)',       openMidi: 45, wireH: 3.0 },
+        { num: 6, label: 'E', full: '6ª corda (Mi grave)', openMidi: 40, wireH: 3.5 }
+      ];
+
+      const INTERVALS = [
+        { semi: 1,  short: '2ª m',  name: '2ª Menor',    ref: 'Tema de Tubarão (Jaws) / Für Elise', level: 'medio' },
+        { semi: 2,  short: '2ª M',  name: '2ª Maior',    ref: 'Parabéns pra Você (início) / Asa Branca', level: 'medio' },
+        { semi: 3,  short: '3ª m',  name: '3ª Menor',    ref: 'Smoke on the Water / Greensleeves', level: 'facil' },
+        { semi: 4,  short: '3ª M',  name: '3ª Maior',    ref: 'Oh When the Saints / Primavera (Vivaldi)', level: 'facil' },
+        { semi: 5,  short: '4ª J',  name: '4ª Justa',    ref: 'Marcha Nupcial / Hino Nacional', level: 'facil' },
+        { semi: 6,  short: 'Trít.', name: 'Trítono',     ref: 'Os Simpsons / Black Sabbath (riff)', level: 'dificil' },
+        { semi: 7,  short: '5ª J',  name: '5ª Justa',    ref: 'Star Wars (tema) / Brilha Brilha Estrelinha', level: 'facil' },
+        { semi: 8,  short: '6ª m',  name: '6ª Menor',    ref: 'The Entertainer / Love Story', level: 'medio' },
+        { semi: 9,  short: '6ª M',  name: '6ª Maior',    ref: 'My Bonnie / Nocturne Op. 9 nº 2', level: 'medio' },
+        { semi: 10, short: '7ª m',  name: '7ª Menor',    ref: 'Star Trek (tema) / Somewhere', level: 'medio' },
+        { semi: 11, short: '7ª M',  name: '7ª Maior',    ref: 'Take On Me (refrão) / Superman', level: 'medio' },
+        { semi: 12, short: '8ª J',  name: 'Oitava Justa',ref: 'Somewhere Over the Rainbow', level: 'facil' }
+      ];
+
+      const TRIADS = [
+        { id: 'maj',  short: 'Maior',     name: 'Tríade Maior',     semi: [0, 4, 7], formula: '1 – 3 – 5',  color: 'Brilhante, aberta e estável.', level: 'facil' },
+        { id: 'min',  short: 'Menor',     name: 'Tríade Menor',     semi: [0, 3, 7], formula: '1 – b3 – 5', color: 'Melancólica e introspectiva.', level: 'facil' },
+        { id: 'dim',  short: 'Diminuta',  name: 'Tríade Diminuta',  semi: [0, 3, 6], formula: '1 – b3 – b5',color: 'Tensa, fechada (contém trítono).', level: 'facil' },
+        { id: 'aug',  short: 'Aumentada', name: 'Tríade Aumentada', semi: [0, 4, 8], formula: '1 – 3 – #5', color: 'Suspensa e onírica (terças maiores empilhadas).', level: 'facil' },
+        { id: 'sus2', short: 'Sus2',      name: 'Acorde Sus2',      semi: [0, 2, 7], formula: '1 – 2 – 5',  color: 'Aberto e sem definição maior/menor.', level: 'medio' },
+        { id: 'sus4', short: 'Sus4',      name: 'Acorde Sus4',      semi: [0, 5, 7], formula: '1 – 4 – 5',  color: 'Pede resolução na 3ª (tensão de quarta).', level: 'medio' }
+      ];
+
+      const TETRADS = [
+        { id: 'maj7',  short: 'Maj7',   name: 'Maior com 7ª Maior', semi: [0, 4, 7, 11], formula: '1 – 3 – 5 – 7',   color: 'Sofisticado, som clássico de bossa nova e jazz.' },
+        { id: 'm7',    short: 'm7',     name: 'Menor com 7ª Menor', semi: [0, 3, 7, 10], formula: '1 – b3 – 5 – b7', color: 'Suave, aveludado e versátil.' },
+        { id: 'dom7',  short: '7 (Dom)',name: 'Dominante (7)',      semi: [0, 4, 7, 10], formula: '1 – 3 – 5 – b7',  color: 'Bluesy e tenso (trítono entre 3ª e b7).' },
+        { id: 'm7b5',  short: 'm7(b5)', name: 'Meio-Diminuto',      semi: [0, 3, 6, 10], formula: '1 – b3 – b5 – b7',color: 'Dramático, clássico II grau de tonalidade menor.' },
+        { id: 'dim7',  short: 'dim7',   name: 'Diminuto (º)',       semi: [0, 3, 6, 9],  formula: '1 – b3 – b5 – bb7',color: 'Simétrico, tensão cinematográfica intensa.' },
+        { id: 'mmaj7', short: 'm(7M)',  name: 'Menor com 7ª Maior', semi: [0, 3, 7, 11], formula: '1 – b3 – 5 – 7',  color: 'Misterioso, clima noir / espionagem.' }
+      ];
+
+      const EQ_BANDS_5 = [
+        { hz: 63,    label: '63 Hz',  zone: 'Sub-grave',     desc: 'Peso profundo, bumbo e sub-baixo (mais sentido do que ouvido em alto-falantes pequenos).' },
+        { hz: 250,   label: '250 Hz', zone: 'Corpo / Lama',  desc: 'Calor dos instrumentos; em excesso deixa a mixagem "abafada" ou "lamacenta".' },
+        { hz: 1000,  label: '1 kHz',  zone: 'Médio / Nasal', desc: 'Centro dos médios; ganho forte gera som "encaixotado" ou de megafone/telefone.' },
+        { hz: 4000,  label: '4 kHz',  zone: 'Presença',      desc: 'Ataque de palheta, clareza de voz e mordida da guitarra; cansa o ouvido em excesso.' },
+        { hz: 12000, label: '12 kHz', zone: 'Brilho / Ar',   desc: 'Sensação de abertura, pratos e "ar" nos agudos extremos.' }
+      ];
+
+      const EQ_BANDS_10 = [
+        { hz: 31,    label: '31 Hz',  zone: 'Sub extremo',   desc: 'Fundação infra/sub-grave (requer fones/IEMs com boa extensão grave).' },
+        { hz: 63,    label: '63 Hz',  zone: 'Sub-grave',     desc: 'Corpo do bumbo e fundamental do contrabaixo.' },
+        { hz: 125,   label: '125 Hz', zone: 'Grave / Punch', desc: 'Impacto e peso de caixa, baixo e palm-mute de guitarra.' },
+        { hz: 250,   label: '250 Hz', zone: 'Corpo / Lama',  desc: 'Calor harmônico; principal região de embolamento ("mud") na mixagem.' },
+        { hz: 500,   label: '500 Hz', zone: 'Caixa / Oco',   desc: 'Timbre "de papelão" ou "oco" quando exagerado; dá corpo à caixa.' },
+        { hz: 1000,  label: '1 kHz',  zone: 'Médio central', desc: 'Região nasal/buzina; muito sensível ao ouvido humano.' },
+        { hz: 2000,  label: '2 kHz',  zone: 'Definição',     desc: 'Ataque de cordas, agressividade de guitarra e inteligibilidade vocal.' },
+        { hz: 4000,  label: '4 kHz',  zone: 'Presença',      desc: 'Brilho frontal e crocância; pico de sensibilidade do canal auditivo.' },
+        { hz: 8000,  label: '8 kHz',  zone: 'Sibilância',    desc: 'Consonantes "S/T", estalo de pratos e brilho agudo.' },
+        { hz: 16000, label: '16 kHz', zone: 'Ar / Extremo',  desc: 'Sopro, faísca e sensação de espaço aberto (air band).' }
+      ];
+
+      const midiToFreq = (midi) => 440 * Math.pow(2, (midi - 69) / 12);
+
+      const midiToNoteLabel = (midi, preferFlat = false) => {
+        const pc = ((midi % 12) + 12) % 12;
+        const oct = Math.floor(midi / 12) - 1;
+        const name = preferFlat ? NOTES_FLAT[pc] : NOTES_SHARP[pc];
+        return `${name}${oct}`;
+      };
+
+      const pcDisplay = (pc) => {
+        const s = NOTES_SHARP[pc];
+        const f = NOTES_FLAT[pc];
+        return s === f ? s : `${s} / ${f}`;
+      };
+
+      // ================================================================
+      // WEB AUDIO SYNTHESIS ENGINE (100% Offline, iOS-Safe)
+      // ================================================================
+      const AudioEngine = (() => {
+        let ctx = null;
+        let masterComp = null;
+        let pinkBuffer = null;
+        let padBuffer = null;
+
+        // EQ continuous state
+        let eqSource = null;
+        let eqFilter = null;
+        let eqGain = null;
+        let eqPlaying = false;
+        let eqBypassed = false;
+        let eqTargetHz = 1000;
+        let eqTargetDb = 12;
+        let eqSourceType = 'pink';
+
+        function ensureCtx() {
+          if (!ctx) {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            ctx = new AC();
+            masterComp = ctx.createDynamicsCompressor();
+            masterComp.threshold.value = -10;
+            masterComp.knee.value = 12;
+            masterComp.ratio.value = 6;
+            masterComp.attack.value = 0.004;
+            masterComp.release.value = 0.15;
+            masterComp.connect(ctx.destination);
+          }
+          if (ctx.state === 'suspended') {
+            ctx.resume().catch(() => {});
+          }
+          return ctx;
+        }
+
+        // Warm plucked electric guitar synthesizer
+        function playGuitarNote(midi, duration = 1.4, delay = 0, level = 0.28) {
+          const c = ensureCtx();
+          const now = c.currentTime + delay;
+          const freq = midiToFreq(midi);
+
+          const osc1 = c.createOscillator();
+          const osc2 = c.createOscillator();
+          osc1.type = 'triangle';
+          osc2.type = 'sawtooth';
+          osc1.frequency.setValueAtTime(freq, now);
+          osc2.frequency.setValueAtTime(freq * 1.0012, now); // tiny chorus warmth
+
+          const mix1 = c.createGain();
+          const mix2 = c.createGain();
+          mix1.gain.value = 0.72;
+          mix2.gain.value = 0.28;
+
+          const lpf = c.createBiquadFilter();
+          lpf.type = 'lowpass';
+          lpf.Q.value = 1.4;
+          const startCut = Math.min(Math.max(freq * 6.5, 1600), 6800);
+          const endCut = Math.max(freq * 1.45, 340);
+          lpf.frequency.setValueAtTime(startCut, now);
+          lpf.frequency.exponentialRampToValueAtTime(endCut, now + duration * 0.75);
+
+          const env = c.createGain();
+          env.gain.setValueAtTime(0.0001, now);
+          env.gain.linearRampToValueAtTime(level, now + 0.01);
+          env.gain.exponentialRampToValueAtTime(level * 0.42, now + 0.22);
+          env.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+          osc1.connect(mix1);
+          osc2.connect(mix2);
+          mix1.connect(lpf);
+          mix2.connect(lpf);
+          lpf.connect(env);
+          env.connect(masterComp);
+
+          osc1.start(now);
+          osc2.start(now);
+          osc1.stop(now + duration + 0.04);
+          osc2.stop(now + duration + 0.04);
+        }
+
+        function playInterval(rootMidi, semi, style = 'asc') {
+          const high = rootMidi + semi;
+          if (style === 'harm') {
+            playGuitarNote(rootMidi, 1.75, 0, 0.24);
+            playGuitarNote(high, 1.75, 0, 0.24);
+          } else if (style === 'desc') {
+            playGuitarNote(high, 1.05, 0, 0.28);
+            playGuitarNote(rootMidi, 1.35, 0.52, 0.28);
+          } else {
+            playGuitarNote(rootMidi, 1.05, 0, 0.28);
+            playGuitarNote(high, 1.35, 0.52, 0.28);
+          }
+        }
+
+        function playChord(rootMidi, intervals, arpeggiate = false) {
+          const step = arpeggiate ? 0.28 : 0.042;
+          const dur = arpeggiate ? 1.55 : 1.95;
+          const lvl = 0.21;
+          intervals.forEach((semi, idx) => {
+            playGuitarNote(rootMidi + semi, dur, idx * step, lvl);
+          });
+        }
+
+        // Generate 4s seamless Paul Kellet Pink Noise buffer
+        function getPinkBuffer() {
+          const c = ensureCtx();
+          if (pinkBuffer) return pinkBuffer;
+          const sr = c.sampleRate;
+          const len = Math.floor(sr * 4);
+          const buf = c.createBuffer(1, len, sr);
+          const out = buf.getChannelData(0);
+          let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+          // Warm up filter to avoid transient
+          for (let i = 0; i < 2000; i++) {
+            const w = Math.random() * 2 - 1;
+            b0 = 0.99886 * b0 + w * 0.0555179;
+            b1 = 0.99332 * b1 + w * 0.0750759;
+            b2 = 0.96900 * b2 + w * 0.1538520;
+            b3 = 0.86650 * b3 + w * 0.3104856;
+            b4 = 0.55000 * b4 + w * 0.5329522;
+            b5 = -0.7616 * b5 - w * 0.0168980;
+            b6 = w * 0.115926;
+          }
+          let sumSq = 0;
+          for (let i = 0; i < len; i++) {
+            const w = Math.random() * 2 - 1;
+            b0 = 0.99886 * b0 + w * 0.0555179;
+            b1 = 0.99332 * b1 + w * 0.0750759;
+            b2 = 0.96900 * b2 + w * 0.1538520;
+            b3 = 0.86650 * b3 + w * 0.3104856;
+            b4 = 0.55000 * b4 + w * 0.5329522;
+            b5 = -0.7616 * b5 - w * 0.0168980;
+            const s = b0 + b1 + b2 + b3 + b4 + b5 + b6 + w * 0.5362;
+            b6 = w * 0.115926;
+            out[i] = s;
+            sumSq += s * s;
+          }
+          // Crossfade loop edges (last 1000 samples into first 1000) for clickless looping
+          const fade = 1024;
+          for (let i = 0; i < fade; i++) {
+            const alpha = i / fade;
+            out[i] = out[i] * alpha + out[len - fade + i] * (1 - alpha);
+          }
+          const rms = Math.sqrt(sumSq / len) || 1;
+          const targetRms = 0.095; // generous headroom for +12 dB EQ boost
+          const scale = targetRms / rms;
+          for (let i = 0; i < len; i++) out[i] *= scale;
+          pinkBuffer = buf;
+          return buf;
+        }
+
+        // Generate 4s broadband musical pad (covers 31 Hz to 16 kHz gently)
+        function getPadBuffer() {
+          const c = ensureCtx();
+          if (padBuffer) return padBuffer;
+          const sr = c.sampleRate;
+          const dur = 4.0;
+          const len = Math.floor(sr * dur);
+          const buf = c.createBuffer(1, len, sr);
+          const out = buf.getChannelData(0);
+
+          // Integer cycles per 4s buffer for 100% seamless loop
+          // Rich A-major9 voicing spanning sub-bass (~32Hz) through warm harmonics
+          const baseFreqs = [32.75, 55.0, 110.0, 165.0, 220.0, 277.25, 330.0, 495.0];
+          const pink = getPinkBuffer().getChannelData(0);
+
+          let sumSq = 0;
+          for (let i = 0; i < len; i++) {
+            const t = i / sr;
+            let s = 0;
+            for (let k = 0; k < baseFreqs.length; k++) {
+              const f = baseFreqs[k];
+              // Add harmonics 1..8 with 1/h rolloff
+              const maxH = k < 2 ? 4 : 9;
+              for (let h = 1; h <= maxH; h++) {
+                if (f * h > 14000) break;
+                s += (Math.sin(2 * Math.PI * f * h * t + k * 0.7) / (h * 1.15));
+              }
+            }
+            // Subtle pink shimmer bed so 8k-16k bands are also clearly audible
+            s = s * 0.065 + pink[i] * 0.42;
+            out[i] = s;
+            sumSq += s * s;
+          }
+          const rms = Math.sqrt(sumSq / len) || 1;
+          const scale = 0.095 / rms;
+          for (let i = 0; i < len; i++) out[i] *= scale;
+          padBuffer = buf;
+          return buf;
+        }
+
+        function startEq(hz, gainDb, sourceType, bypassed = false) {
+          const c = ensureCtx();
+          stopEq(true);
+          eqTargetHz = hz;
+          eqTargetDb = gainDb;
+          eqSourceType = sourceType;
+          eqBypassed = bypassed;
+
+          const src = c.createBufferSource();
+          src.buffer = sourceType === 'pad' ? getPadBuffer() : getPinkBuffer();
+          src.loop = true;
+
+          const filter = c.createBiquadFilter();
+          filter.type = 'peaking';
+          filter.frequency.setValueAtTime(hz, c.currentTime);
+          filter.Q.setValueAtTime(2.2, c.currentTime);
+          filter.gain.setValueAtTime(bypassed ? 0 : gainDb, c.currentTime);
+
+          const gain = c.createGain();
+          gain.gain.setValueAtTime(0.0001, c.currentTime);
+          gain.gain.linearRampToValueAtTime(1.0, c.currentTime + 0.06);
+
+          src.connect(filter);
+          filter.connect(gain);
+          gain.connect(masterComp);
+          src.start();
+
+          eqSource = src;
+          eqFilter = filter;
+          eqGain = gain;
+          eqPlaying = true;
+        }
+
+        function setEqBypass(bypassed) {
+          eqBypassed = bypassed;
+          if (!ctx || !eqFilter) return;
+          const now = ctx.currentTime;
+          eqFilter.gain.setTargetAtTime(bypassed ? 0 : eqTargetDb, now, 0.015);
+        }
+
+        function updateEqParams(hz, gainDb) {
+          eqTargetHz = hz;
+          eqTargetDb = gainDb;
+          if (!ctx || !eqFilter) return;
+          const now = ctx.currentTime;
+          eqFilter.frequency.setTargetAtTime(hz, now, 0.015);
+          eqFilter.gain.setTargetAtTime(eqBypassed ? 0 : gainDb, now, 0.015);
+        }
+
+        function stopEq(immediate = false) {
+          if (!eqPlaying || !eqSource) {
+            eqPlaying = false;
+            return;
+          }
+          const src = eqSource;
+          const g = eqGain;
+          eqSource = null;
+          eqFilter = null;
+          eqGain = null;
+          eqPlaying = false;
+          try {
+            if (ctx && g && !immediate) {
+              const now = ctx.currentTime;
+              g.gain.cancelScheduledValues(now);
+              g.gain.setValueAtTime(g.gain.value, now);
+              g.gain.linearRampToValueAtTime(0.0001, now + 0.045);
+              setTimeout(() => { try { src.stop(); } catch (_) {} }, 60);
+            } else {
+              src.stop();
+            }
+          } catch (_) {}
+        }
+
+        return {
+          playGuitarNote,
+          playInterval,
+          playChord,
+          startEq,
+          setEqBypass,
+          updateEqParams,
+          stopEq,
+          isEqPlaying: () => eqPlaying,
+          isEqBypassed: () => eqBypassed
+        };
+      })();
+
+      // ================================================================
+      // STATE & PERSISTENCE
+      // ================================================================
+      const state = {
+        mod: 'fret', // 'fret' | 'ear' | 'eq'
+        fret: {
+          sub: 'notas',  // 'notas' | 'intervalos' | 'livre'
+          maxFret: 12    // 5 | 12 | 15
+        },
+        ear: {
+          sub: 'int',    // 'int' | 'tri' | 'tet'
+          diff: 'facil', // 'facil' | 'medio' | 'dificil'
+          playStyle: 'asc' // 'asc' | 'desc' | 'harm' | 'misto'
+        },
+        eq: {
+          bands: '5b',   // '5b' | '10b'
+          gain: 12,      // 12 | 6 | 3 | -6
+          source: 'pink' // 'pink' | 'pad'
+        },
+        phase: 'answering', // 'answering' | 'evaluated'
+        hintVisible: false,
+        currentQ: null,
+        lastKey: '',
+        lastTap: null,      // for fretboard highlighting
+        eqGuessHz: null,
+        eqRafId: null,
+        accumulatedMs: 0,
+        segmentStart: null,
+        timerId: null,
+        streak: 0,
+        bestStreak: 0,
+        history: []
+      };
+
+      // DOM References
+      const el = {
+        offlineBadge: document.getElementById('offlineBadge'),
+        bestStreakVal: document.getElementById('bestStreakVal'),
+        modTabs: document.querySelectorAll('#modTabs .mod-tab'),
+        statStreak: document.getElementById('statStreak'),
+        statAcc: document.getElementById('statAcc'),
+        statAvg: document.getElementById('statAvg'),
+        statTotal: document.getElementById('statTotal'),
+        controlsContainer: document.getElementById('controlsContainer'),
+        timerPill: document.getElementById('timerPill'),
+        statusDot: document.getElementById('statusDot'),
+        timerText: document.getElementById('timerText'),
+        questionBadge: document.getElementById('questionBadge'),
+        hintHeaderBtn: document.getElementById('hintHeaderBtn'),
+        promptSub: document.getElementById('promptSub'),
+        promptMain: document.getElementById('promptMain'),
+        hintBox: document.getElementById('hintBox'),
+        fretArea: document.getElementById('fretArea'),
+        fretAudioRow: document.getElementById('fretAudioRow'),
+        fretPlayRootBtn: document.getElementById('fretPlayRootBtn'),
+        fbLabels: document.getElementById('fbLabels'),
+        fbScroll: document.getElementById('fbScroll'),
+        fbGrid: document.getElementById('fbGrid'),
+        fbScrollTip: document.getElementById('fbScrollTip'),
+        freeReadout: document.getElementById('freeReadout'),
+        freeNoteBig: document.getElementById('freeNoteBig'),
+        freeNoteMeta: document.getElementById('freeNoteMeta'),
+        earArea: document.getElementById('earArea'),
+        earPlayBtn: document.getElementById('earPlayBtn'),
+        earSlowBtn: document.getElementById('earSlowBtn'),
+        eqArea: document.getElementById('eqArea'),
+        eqCanvas: document.getElementById('eqCanvas'),
+        eqTogglePlayBtn: document.getElementById('eqTogglePlayBtn'),
+        eqAbBtn: document.getElementById('eqAbBtn'),
+        eqAbTitle: document.getElementById('eqAbTitle'),
+        eqAbSub: document.getElementById('eqAbSub'),
+        choicesSection: document.getElementById('choicesSection'),
+        choicesGrid: document.getElementById('choicesGrid'),
+        feedbackCard: document.getElementById('feedbackCard'),
+        verdictBadge: document.getElementById('verdictBadge'),
+        verdictTime: document.getElementById('verdictTime'),
+        compareGrid: document.getElementById('compareGrid'),
+        detailBox: document.getElementById('detailBox'),
+        compareAudioRow: document.getElementById('compareAudioRow'),
+        replayCorrectBtn: document.getElementById('replayCorrectBtn'),
+        replayUserBtn: document.getElementById('replayUserBtn'),
+        nextBtn: document.getElementById('nextBtn'),
+        scrollArea: document.getElementById('scrollArea'),
+        openHistoryBtn: document.getElementById('openHistoryBtn'),
+        historyModal: document.getElementById('historyModal'),
+        closeHistoryBtn: document.getElementById('closeHistoryBtn'),
+        resetStatsBtn: document.getElementById('resetStatsBtn'),
+        historyList: document.getElementById('historyList')
+      };
+
+      const randInt = (min, max) => Math.floor(Math.random() * (max - min + 1)) + min;
+      const fmtTime = (sec) => {
+        const s = sec.toFixed(1).replace('.', ',');
+        return (sec < 10 ? '0' : '') + s + ' s';
+      };
+
+      // ================================================================
+      // STORAGE
+      // ================================================================
+      function loadState() {
+        try {
+          const raw = localStorage.getItem(STORAGE_KEY);
+          if (!raw) return;
+          const d = JSON.parse(raw);
+          if (['fret', 'ear', 'eq'].includes(d.mod)) state.mod = d.mod;
+          if (d.fret) Object.assign(state.fret, d.fret);
+          if (d.ear) Object.assign(state.ear, d.ear);
+          if (d.eq) Object.assign(state.eq, d.eq);
+          if (typeof d.streak === 'number') state.streak = d.streak;
+          if (typeof d.bestStreak === 'number') state.bestStreak = d.bestStreak;
+          if (Array.isArray(d.history)) state.history = d.history.slice(0, 150);
+        } catch (_) {}
+      }
+
+      function saveState() {
+        try {
+          localStorage.setItem(STORAGE_KEY, JSON.stringify({
+            mod: state.mod,
+            fret: state.fret,
+            ear: state.ear,
+            eq: state.eq,
+            streak: state.streak,
+            bestStreak: state.bestStreak,
+            history: state.history
+          }));
+        } catch (_) {}
+      }
+
+      // ================================================================
+      // TIMER
+      // ================================================================
+      const getElapsedSec = () => {
+        const extra = state.segmentStart ? (Date.now() - state.segmentStart) : 0;
+        return (state.accumulatedMs + extra) / 1000;
+      };
+
+      const startTimer = () => {
+        stopTimer(false);
+        state.segmentStart = Date.now();
+        state.timerId = setInterval(() => {
+          el.timerText.textContent = fmtTime(getElapsedSec());
+        }, 100);
+      };
+
+      const stopTimer = (accumulate = true) => {
+        if (accumulate && state.segmentStart) {
+          state.accumulatedMs += Date.now() - state.segmentStart;
+        }
+        state.segmentStart = null;
+        if (state.timerId) {
+          clearInterval(state.timerId);
+          state.timerId = null;
+        }
+        el.timerText.textContent = fmtTime(getElapsedSec());
+      };
+
+      // ================================================================
+      // QUESTION GENERATORS
+      // ================================================================
+
+      // 1. Fretboard Generator
+      function genFretQuestion() {
+        const sub = state.fret.sub;
+        const maxFret = state.fret.maxFret;
+
+        if (sub === 'livre') {
+          return { key: 'free', sub: 'livre', badge: 'Exploração Livre', promptSub: 'Toque em qualquer casa do braço', promptMain: 'Afinação Padrão (E A D G B e)' };
+        }
+
+        if (sub === 'notas') {
+          let strIdx = 0, fret = 0, targetPc = 0;
+          for (let i = 0; i < 60; i++) {
+            strIdx = randInt(0, 5);
+            fret = randInt(0, maxFret);
+            targetPc = (STRINGS[strIdx].openMidi + fret) % 12;
+            if (`fn_${strIdx}_${targetPc}` !== state.lastKey) break;
+          }
+          const strObj = STRINGS[strIdx];
+          const openPc = strObj.openMidi % 12;
+          const note5Pc = (openPc + 5) % 12;
+          const note7Pc = (openPc + 7) % 12;
+
+          // Build helpful landmark hint
+          let hint = `Na ${strObj.full}, a corda solta (casa 0) é ${NOTES_SHARP[openPc]}, a 5ª casa é ${NOTES_SHARP[note5Pc]}`;
+          if (maxFret >= 12) hint += `, a 7ª casa é ${NOTES_SHARP[note7Pc]} e a 12ª casa repete ${NOTES_SHARP[openPc]}.`;
+          else hint += `. Conte em semitons a partir da casa 0 ou da 5ª casa.`;
+
+          // Valid frets on target string
+          const validFrets = [];
+          for (let f = 0; f <= maxFret; f++) {
+            if ((strObj.openMidi + f) % 12 === targetPc) validFrets.push(f);
+          }
+
+          return {
+            key: `fn_${strIdx}_${targetPc}`,
+            sub: 'notas',
+            strIdx,
+            targetPc,
+            validFrets,
+            badge: `Corda ${strObj.num} (${strObj.label})`,
+            promptSub: `Encontre na ${strObj.full}`,
+            promptMain: `Nota <span class="hl">${pcDisplay(targetPc)}</span>`,
+            plain: `${pcDisplay(targetPc)} (${strObj.num}ª corda)`,
+            hint
+          };
+        }
+
+        // sub === 'intervalos'
+        const fretInts = INTERVALS.filter(x => [2, 3, 4, 5, 6, 7, 9, 10, 11, 12].includes(x.semi));
+        let rootStr = 4, rootFret = 3, intObj = fretInts[0];
+        for (let i = 0; i < 60; i++) {
+          // Pick root on strings 6, 5, 4, or 3 so there's rich fretboard context above
+          rootStr = randInt(2, 5);
+          rootFret = randInt(0, Math.min(maxFret - 2, 10));
+          intObj = fretInts[randInt(0, fretInts.length - 1)];
+          if (`fi_${rootStr}_${rootFret}_${intObj.semi}` !== state.lastKey) break;
+        }
+        const rootMidi = STRINGS[rootStr].openMidi + rootFret;
+        const rootPc = rootMidi % 12;
+        const targetPc = (rootPc + intObj.semi) % 12;
+
+        // Find all valid positions across fretboard (for octave, exclude exact root position)
+        const validCells = [];
+        for (let s = 0; s < 6; s++) {
+          for (let f = 0; f <= maxFret; f++) {
+            const m = STRINGS[s].openMidi + f;
+            if (m % 12 === targetPc) {
+              if (intObj.semi === 12 && s === rootStr && f === rootFret) continue;
+              validCells.push({ s, f, m });
+            }
+          }
+        }
+
+        return {
+          key: `fi_${rootStr}_${rootFret}_${intObj.semi}`,
+          sub: 'intervalos',
+          rootStr,
+          rootFret,
+          rootMidi,
+          rootPc,
+          targetPc,
+          intObj,
+          validCells,
+          badge: `${intObj.semi} semitons`,
+          promptSub: `A partir da tônica ${NOTES_SHARP[rootPc]} (ponto azul), toque a:`,
+          promptMain: `<span class="hl">${intObj.name}</span>`,
+          plain: `${intObj.short} de ${NOTES_SHARP[rootPc]}`,
+          hint: `${intObj.name} está a ${intObj.semi} semitons acima de ${NOTES_SHARP[rootPc]} → nota alvo: ${pcDisplay(targetPc)}. Lembre que subir 1 corda equivale a +5 semitons (exceto de G para B, que é +4).`
+        };
+      }
+
+      // 2. Ear Trainer Generator
+      function genEarQuestion() {
+        const sub = state.ear.sub;
+        const diff = state.ear.diff;
+
+        if (sub === 'int') {
+          let pool = INTERVALS.filter(x => x.level === 'facil');
+          if (diff === 'medio') pool = INTERVALS.filter(x => x.level !== 'dificil');
+          if (diff === 'dificil') pool = INTERVALS;
+
+          let chosen = pool[0], rootMidi = 57;
+          for (let i = 0; i < 60; i++) {
+            chosen = pool[randInt(0, pool.length - 1)];
+            rootMidi = randInt(48, 62); // C3 to D4 (ideal guitar/voice range)
+            if (`ei_${chosen.semi}_${rootMidi}` !== state.lastKey) break;
+          }
+
+          let style = state.ear.playStyle;
+          if (style === 'misto') {
+            const styles = ['asc', 'desc', 'harm'];
+            style = styles[randInt(0, 2)];
+          }
+          const styleLbl = style === 'asc' ? 'Ascendente' : (style === 'desc' ? 'Descendente' : 'Harmônico');
+
+          return {
+            key: `ei_${chosen.semi}_${rootMidi}`,
+            sub: 'int',
+            rootMidi,
+            style,
+            chosen,
+            pool,
+            badge: styleLbl,
+            promptSub: 'Ouça o intervalo e identifique-o',
+            promptMain: 'Qual é o <span class="hl">intervalo</span>?',
+            plain: `${chosen.name} (${styleLbl})`,
+            hint: `Referência clássica para a resposta: "${chosen.ref}" (${chosen.semi} semitons).`
+          };
+        }
+
+        // Chords (Triads or Tetrads)
+        const isTri = sub === 'tri';
+        let pool = isTri
+          ? (diff === 'facil' ? TRIADS.filter(t => t.level === 'facil') : TRIADS)
+          : TETRADS;
+
+        let chosen = pool[0], rootMidi = 52;
+        for (let i = 0; i < 60; i++) {
+          chosen = pool[randInt(0, pool.length - 1)];
+          rootMidi = randInt(48, 60); // C3 to C4
+          if (`ec_${chosen.id}_${rootMidi}` !== state.lastKey) break;
+        }
+
+        return {
+          key: `ec_${chosen.id}_${rootMidi}`,
+          sub,
+          rootMidi,
+          chosen,
+          pool,
+          badge: isTri ? 'Tríade' : 'Tétrade (7ª)',
+          promptSub: `Ouça o acorde (tônica ${NOTES_SHARP[rootMidi % 12]})`,
+          promptMain: `Qual é a <span class="hl">${isTri ? 'tríade' : 'tétrade'}</span>?`,
+          plain: `${chosen.short} (tônica ${NOTES_SHARP[rootMidi % 12]})`,
+          hint: `Fórmula do acorde: ${chosen.formula}. Caráter sonoro: ${chosen.color}`
+        };
+      }
+
+      // 3. EQ Frequency Generator
+      function genEqQuestion() {
+        const bands = state.eq.bands === '10b' ? EQ_BANDS_10 : EQ_BANDS_5;
+        let chosen = bands[0];
+        for (let i = 0; i < 50; i++) {
+          chosen = bands[randInt(0, bands.length - 1)];
+          if (`eq_${chosen.hz}_${state.eq.gain}` !== state.lastKey) break;
+        }
+        const gain = state.eq.gain;
+        const gainStr = gain > 0 ? `+${gain} dB` : `${gain} dB`;
+        const verb = gain > 0 ? 'reforçada' : 'cortada';
+
+        return {
+          key: `eq_${chosen.hz}_${gain}`,
+          chosen,
+          bands,
+          gain,
+          badge: `${gainStr} • ${state.eq.source === 'pink' ? 'Ruído Rosa' : 'Pad'}`,
+          promptSub: `Alterne A/B para identificar a banda ${verb}`,
+          promptMain: `Qual <span class="hl">frequência</span> mudou?`,
+          plain: `${chosen.label} (${gainStr})`,
+          hint: `Região acústica: ${chosen.zone} — ${chosen.desc}`
+        };
+      }
+
+      // ================================================================
+      // RENDERING
+      // ================================================================
+      function renderStats() {
+        const modHist = state.history.filter(h => h.mod === state.mod);
+        const total = modHist.length;
+        const hits = modHist.filter(h => h.ok).length;
+        const acc = total > 0 ? Math.round((hits / total) * 100) : 0;
+        const avg = total > 0 ? modHist.reduce((s, h) => s + h.time, 0) / total : 0;
+
+        el.bestStreakVal.textContent = state.bestStreak;
+        el.statStreak.textContent = state.streak;
+        el.statAcc.textContent = `${acc}%`;
+        el.statAvg.textContent = total > 0 ? fmtTime(avg) : '–';
+        el.statTotal.textContent = total;
+      }
+
+      function renderControls() {
+        const m = state.mod;
+        let html = '';
+
+        if (m === 'fret') {
+          html = `
+            <div class="ctrl-row">
+              <span class="ctrl-lbl">Modo:</span>
+              <div class="seg-group">
+                <button class="seg-btn ${state.fret.sub === 'notas' ? 'active' : ''}" data-act="fret-sub" data-val="notas">Notas</button>
+                <button class="seg-btn ${state.fret.sub === 'intervalos' ? 'active' : ''}" data-act="fret-sub" data-val="intervalos">Intervalos</button>
+                <button class="seg-btn ${state.fret.sub === 'livre' ? 'active' : ''}" data-act="fret-sub" data-val="livre">Livre</button>
+              </div>
+            </div>
+            <div class="ctrl-row">
+              <span class="ctrl-lbl">Casas:</span>
+              <div class="seg-group">
+                <button class="seg-btn subtle ${state.fret.maxFret === 5 ? 'active' : ''}" data-act="fret-max" data-val="5">0–5 (1ª pos.)</button>
+                <button class="seg-btn subtle ${state.fret.maxFret === 12 ? 'active' : ''}" data-act="fret-max" data-val="12">0–12 (1 oit.)</button>
+                <button class="seg-btn subtle ${state.fret.maxFret === 15 ? 'active' : ''}" data-act="fret-max" data-val="15">0–15</button>
+              </div>
+            </div>`;
+        } else if (m === 'ear') {
+          html = `
+            <div class="ctrl-row">
+              <span class="ctrl-lbl">Tipo:</span>
+              <div class="seg-group">
+                <button class="seg-btn ${state.ear.sub === 'int' ? 'active' : ''}" data-act="ear-sub" data-val="int">Intervalos</button>
+                <button class="seg-btn ${state.ear.sub === 'tri' ? 'active' : ''}" data-act="ear-sub" data-val="tri">Tríades</button>
+                <button class="seg-btn ${state.ear.sub === 'tet' ? 'active' : ''}" data-act="ear-sub" data-val="tet">Tétrades</button>
+              </div>
+            </div>`;
+          if (state.ear.sub === 'int') {
+            html += `
+              <div class="ctrl-row">
+                <span class="ctrl-lbl">Nível:</span>
+                <div class="seg-group">
+                  <button class="seg-btn subtle ${state.ear.diff === 'facil' ? 'active' : ''}" data-act="ear-diff" data-val="facil">Fácil (5)</button>
+                  <button class="seg-btn subtle ${state.ear.diff === 'medio' ? 'active' : ''}" data-act="ear-diff" data-val="medio">Médio (11)</button>
+                  <button class="seg-btn subtle ${state.ear.diff === 'dificil' ? 'active' : ''}" data-act="ear-diff" data-val="dificil">Todos (12)</button>
+                </div>
+              </div>
+              <div class="ctrl-row">
+                <span class="ctrl-lbl">Forma:</span>
+                <div class="seg-group">
+                  <button class="seg-btn subtle ${state.ear.playStyle === 'asc' ? 'active' : ''}" data-act="ear-style" data-val="asc">Asc.</button>
+                  <button class="seg-btn subtle ${state.ear.playStyle === 'desc' ? 'active' : ''}" data-act="ear-style" data-val="desc">Desc.</button>
+                  <button class="seg-btn subtle ${state.ear.playStyle === 'harm' ? 'active' : ''}" data-act="ear-style" data-val="harm">Harm.</button>
+                  <button class="seg-btn subtle ${state.ear.playStyle === 'misto' ? 'active' : ''}" data-act="ear-style" data-val="misto">Misto</button>
+                </div>
+              </div>`;
+          } else if (state.ear.sub === 'tri') {
+            html += `
+              <div class="ctrl-row">
+                <span class="ctrl-lbl">Nível:</span>
+                <div class="seg-group">
+                  <button class="seg-btn subtle ${state.ear.diff === 'facil' ? 'active' : ''}" data-act="ear-diff" data-val="facil">4 Básicas</button>
+                  <button class="seg-btn subtle ${state.ear.diff !== 'facil' ? 'active' : ''}" data-act="ear-diff" data-val="medio">+ Sus2 / Sus4</button>
+                </div>
+              </div>`;
+          }
+        } else if (m === 'eq') {
+          html = `
+            <div class="ctrl-row">
+              <span class="ctrl-lbl">Bandas:</span>
+              <div class="seg-group">
+                <button class="seg-btn ${state.eq.bands === '5b' ? 'active' : ''}" data-act="eq-bands" data-val="5b">5 Bandas (Fácil)</button>
+                <button class="seg-btn ${state.eq.bands === '10b' ? 'active' : ''}" data-act="eq-bands" data-val="10b">10 Bandas ISO</button>
+              </div>
+            </div>
+            <div class="ctrl-row">
+              <span class="ctrl-lbl">Ganho:</span>
+              <div class="seg-group">
+                <button class="seg-btn subtle ${state.eq.gain === 12 ? 'active' : ''}" data-act="eq-gain" data-val="12">+12 dB</button>
+                <button class="seg-btn subtle ${state.eq.gain === 6 ? 'active' : ''}" data-act="eq-gain" data-val="6">+6 dB</button>
+                <button class="seg-btn subtle ${state.eq.gain === 3 ? 'active' : ''}" data-act="eq-gain" data-val="3">+3 dB</button>
+                <button class="seg-btn subtle ${state.eq.gain === -6 ? 'active' : ''}" data-act="eq-gain" data-val="-6">−6 dB</button>
+              </div>
+            </div>
+            <div class="ctrl-row">
+              <span class="ctrl-lbl">Fonte:</span>
+              <div class="seg-group">
+                <button class="seg-btn subtle ${state.eq.source === 'pink' ? 'active' : ''}" data-act="eq-src" data-val="pink">Ruído Rosa</button>
+                <button class="seg-btn subtle ${state.eq.source === 'pad' ? 'active' : ''}" data-act="eq-src" data-val="pad">Pad Harmônico</button>
+              </div>
+            </div>`;
+        }
+
+        el.controlsContainer.innerHTML = html;
+      }
+
+      // Render Interactive Fretboard
+      function renderFretboard() {
+        const q = state.currentQ;
+        const maxFret = state.fret.maxFret;
+        const isFree = q.sub === 'livre';
+        const isNotas = q.sub === 'notas';
+        const isInt = q.sub === 'intervalos';
+        const isEval = state.phase === 'evaluated';
+
+        // Left string labels
+        el.fbLabels.innerHTML = STRINGS.map((s, idx) => `
+          <div class="fb-str-lbl ${isNotas && q.strIdx === idx ? 'target-str' : ''}">${s.label}</div>
+        `).join('');
+
+        el.fbGrid.classList.toggle('fit-all', maxFret <= 5);
+        el.fbScrollTip.style.display = maxFret > 5 ? 'block' : 'none';
+        el.fbScrollTip.textContent = `← Deslize o braço para ver da casa 0 até a ${maxFret} →`;
+        el.freeReadout.style.display = isFree ? 'flex' : 'none';
+        el.fretAudioRow.style.display = isInt ? 'flex' : 'none';
+
+        const inlaySingle = new Set([3, 5, 7, 9, 15]);
+        let rowsHtml = '';
+
+        STRINGS.forEach((strObj, sIdx) => {
+          const isTargetRow = isNotas && q.strIdx === sIdx;
+          rowsHtml += `<div class="fb-row ${isTargetRow ? 'target-row' : ''}" style="--wire-h:${strObj.wireH}px;">`;
+          for (let f = 0; f <= maxFret; f++) {
+            const midi = strObj.openMidi + f;
+            const pc = midi % 12;
+            const noteLbl = NOTES_SHARP[pc];
+
+            // Subtle inlay dots on middle rows (between G & D or B/A for 12th)
+            let inlayHtml = '';
+            if (sIdx === 2 && inlaySingle.has(f)) {
+              inlayHtml = '<span class="fb-inlay" style="bottom:-4px;"></span>';
+            } else if ((sIdx === 1 || sIdx === 4) && f === 12) {
+              inlayHtml = '<span class="fb-inlay"></span>';
+            }
+
+            // Determine dot state
+            let dotHtml = '';
+            if (isInt && sIdx === q.rootStr && f === q.rootFret) {
+              dotHtml = `<span class="fb-dot root">${noteLbl}</span>`;
+            } else if (isFree && state.lastTap) {
+              if (state.lastTap.s === sIdx && state.lastTap.f === f) {
+                dotHtml = `<span class="fb-dot free">${noteLbl}</span>`;
+              } else if (pc === state.lastTap.pc) {
+                dotHtml = `<span class="fb-dot echo">${noteLbl}</span>`;
+              }
+            } else if (isEval) {
+              const tappedHere = state.lastTap && state.lastTap.s === sIdx && state.lastTap.f === f;
+              let isRightCell = false;
+              if (isNotas) isRightCell = (sIdx === q.strIdx && q.validFrets.includes(f));
+              if (isInt) isRightCell = q.validCells.some(c => c.s === sIdx && c.f === f);
+
+              if (tappedHere && isRightCell) {
+                dotHtml = `<span class="fb-dot ok">${noteLbl}</span>`;
+              } else if (tappedHere && !isRightCell) {
+                dotHtml = `<span class="fb-dot err">${noteLbl}</span>`;
+              } else if (isRightCell) {
+                dotHtml = `<span class="fb-dot answer">${noteLbl}</span>`;
+              }
+            }
+
+            rowsHtml += `
+              <button class="fb-cell ${f === 0 ? 'nut-cell' : ''}" data-s="${sIdx}" data-f="${f}" aria-label="${strObj.label} casa ${f}">
+                ${inlayHtml}
+                ${dotHtml}
+              </button>`;
+          }
+          rowsHtml += '</div>';
+        });
+
+        // Bottom fret numbers
+        rowsHtml += '<div class="fb-nums">';
+        for (let f = 0; f <= maxFret; f++) {
+          const isMark = inlaySingle.has(f) || f === 12;
+          rowsHtml += `<div class="fb-num ${f === 0 ? 'nut-num' : ''} ${isMark ? 'marker-fret' : ''}">${f}</div>`;
+        }
+        rowsHtml += '</div>';
+
+        el.fbGrid.innerHTML = rowsHtml;
+      }
+
+      // Render Choices (Tabs 2 & 3)
+      function renderChoices() {
+        const q = state.currentQ;
+        const isAns = state.phase === 'answering';
+
+        if (state.mod === 'fret' || !isAns) {
+          el.choicesSection.style.display = 'none';
+          return;
+        }
+
+        el.choicesSection.style.display = 'flex';
+        if (state.mod === 'ear') {
+          const cols = q.pool.length > 6 ? 'cols-3' : '';
+          el.choicesGrid.className = `choices-grid ${cols}`;
+          el.choicesGrid.innerHTML = q.pool.map((item, idx) => {
+            if (q.sub === 'int') {
+              return `<button class="opt-btn" data-idx="${idx}"><span>${item.short}</span><small>${item.semi} st</small></button>`;
+            }
+            return `<button class="opt-btn" data-idx="${idx}"><span>${item.short}</span><small>${item.formula}</small></button>`;
+          }).join('');
+        } else if (state.mod === 'eq') {
+          const cols = q.bands.length === 10 ? 'cols-5' : 'cols-5';
+          el.choicesGrid.className = `choices-grid ${cols}`;
+          el.choicesGrid.innerHTML = q.bands.map((b, idx) => {
+            const shortHz = b.hz >= 1000 ? `${b.hz / 1000}k` : `${b.hz}`;
+            return `<button class="opt-btn" data-idx="${idx}"><span>${shortHz}</span><small>Hz</small></button>`;
+          }).join('');
+        }
+      }
+
+      // Render EQ Canvas (Log-frequency response visualizer)
+      function drawEqCanvas() {
+        const canvas = el.eqCanvas;
+        if (!canvas || state.mod !== 'eq') return;
+        const rect = canvas.getBoundingClientRect();
+        if (rect.width === 0 || rect.height === 0) return;
+
+        const dpr = window.devicePixelRatio || 1;
+        if (canvas.width !== Math.round(rect.width * dpr) || canvas.height !== Math.round(rect.height * dpr)) {
+          canvas.width = Math.round(rect.width * dpr);
+          canvas.height = Math.round(rect.height * dpr);
+        }
+
+        const c = canvas.getContext('2d');
+        c.save();
+        c.scale(dpr, dpr);
+        const W = rect.width;
+        const H = rect.height;
+
+        c.clearRect(0, 0, W, H);
+
+        // Log frequency mapping: 20 Hz .. 20000 Hz
+        const minLog = Math.log10(20);
+        const maxLog = Math.log10(20000);
+        const hzToX = (hz) => ((Math.log10(hz) - minLog) / (maxLog - minLog)) * (W - 24) + 12;
+        const midY = H * 0.54;
+
+        // Grid lines
+        const gridHz = [31, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000];
+        c.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+        c.lineWidth = 1;
+        c.fillStyle = 'rgba(148, 163, 184, 0.55)';
+        c.font = '600 9px -apple-system, sans-serif';
+        c.textAlign = 'center';
+
+        gridHz.forEach((hz, i) => {
+          const x = hzToX(hz);
+          c.beginPath();
+          c.moveTo(x, 8);
+          c.lineTo(x, H - 18);
+          c.stroke();
+          if (i % 2 === 0 || hz === 1000 || hz === 4000) {
+            const lbl = hz >= 1000 ? `${hz/1000}k` : `${hz}`;
+            c.fillText(lbl, x, H - 5);
+          }
+        });
+
+        // 0 dB center line
+        c.strokeStyle = 'rgba(248, 250, 252, 0.22)';
+        c.setLineDash([3, 3]);
+        c.beginPath();
+        c.moveTo(8, midY);
+        c.lineTo(W - 8, midY);
+        c.stroke();
+        c.setLineDash([]);
+
+        const playing = AudioEngine.isEqPlaying();
+        const bypassed = AudioEngine.isEqBypassed();
+        const isEval = state.phase === 'evaluated';
+        const q = state.currentQ;
+
+        if (isEval && q && q.chosen) {
+          // Reveal actual EQ bell curve
+          const targetX = hzToX(q.chosen.hz);
+          const gainNorm = q.gain / 12; // -1..+1
+          const peakAmp = (H * 0.36) * gainNorm;
+
+          // Fill curve
+          c.beginPath();
+          for (let px = 10; px <= W - 10; px += 2) {
+            const distOct = (px - targetX) / (W * 0.085);
+            const bell = Math.exp(-0.5 * distOct * distOct);
+            const py = midY - bell * peakAmp;
+            if (px === 10) c.moveTo(px, py);
+            else c.lineTo(px, py);
+          }
+          c.strokeStyle = bypassed ? 'rgba(148, 163, 184, 0.5)' : '#38BDF8';
+          c.lineWidth = 2.6;
+          c.stroke();
+
+          // Target dot
+          const peakY = midY - peakAmp;
+          c.beginPath();
+          c.arc(targetX, peakY, 5.5, 0, Math.PI * 2);
+          c.fillStyle = '#4ADE80';
+          c.fill();
+
+          // If user guessed wrong, mark user guess on 0dB line
+          if (state.eqGuessHz && state.eqGuessHz !== q.chosen.hz) {
+            const gx = hzToX(state.eqGuessHz);
+            c.beginPath();
+            c.arc(gx, midY, 5, 0, Math.PI * 2);
+            c.fillStyle = '#FB7185';
+            c.fill();
+          }
+
+          // Top status text
+          c.fillStyle = '#E0F2FE';
+          c.font = '700 10.5px -apple-system, sans-serif';
+          c.textAlign = 'left';
+          c.fillText(`${q.chosen.label} (${q.gain > 0 ? '+' : ''}${q.gain} dB) — ${q.chosen.zone}`, 12, 16);
+        } else {
+          // Mystery animated line while playing
+          const t = performance.now() / 160;
+          c.beginPath();
+          for (let px = 10; px <= W - 10; px += 3) {
+            const amp = playing ? (bypassed ? 3.5 : 8.5) : 0.8;
+            const wave = Math.sin(px * 0.08 + t) * Math.cos(px * 0.03 - t * 0.7) * amp;
+            const py = midY + wave;
+            if (px === 10) c.moveTo(px, py);
+            else c.lineTo(px, py);
+          }
+          c.strokeStyle = !playing ? 'rgba(148,163,184,0.35)' : (bypassed ? '#94A3B8' : '#38BDF8');
+          c.lineWidth = 2.2;
+          c.stroke();
+
+          c.fillStyle = !playing ? 'rgba(148,163,184,0.75)' : (bypassed ? '#CBD5E1' : '#38BDF8');
+          c.font = '700 10.5px -apple-system, sans-serif';
+          c.textAlign = 'left';
+          const statusMsg = !playing
+            ? 'Toque em "Tocar áudio" para iniciar o sinal'
+            : (bypassed ? 'SINAL ORIGINAL (A) — Plano (0 dB)' : `EQ LIGADO (B) — Filtro ativo (${q.gain > 0 ? '+' : ''}${q.gain} dB)`);
+          c.fillText(statusMsg, 12, 16);
+        }
+
+        c.restore();
+      }
+
+      function syncEqButtons() {
+        const playing = AudioEngine.isEqPlaying();
+        const bypassed = AudioEngine.isEqBypassed();
+        el.eqTogglePlayBtn.textContent = playing ? '⏹ Parar áudio' : '▶ Tocar áudio';
+        el.eqAbBtn.classList.toggle('eq-on', !bypassed);
+        el.eqAbBtn.classList.toggle('eq-off', bypassed);
+        el.eqAbTitle.textContent = bypassed ? 'ORIGINAL (A)' : 'EQ: LIGADO (B)';
+        el.eqAbSub.textContent = bypassed ? 'Toque p/ ligar EQ' : 'Toque p/ ouvir plano';
+        el.statusDot.className = 'status-dot' + (playing ? ' playing' : (state.phase === 'evaluated' ? ' stopped' : ''));
+      }
+
+      function startEqAnimationLoop() {
+        if (state.eqRafId) cancelAnimationFrame(state.eqRafId);
+        const loop = () => {
+          if (state.mod === 'eq') {
+            drawEqCanvas();
+            state.eqRafId = requestAnimationFrame(loop);
+          } else {
+            state.eqRafId = null;
+          }
+        };
+        state.eqRafId = requestAnimationFrame(loop);
+      }
+
+      function renderStage() {
+        const q = state.currentQ;
+        const isFree = state.mod === 'fret' && q.sub === 'livre';
+        const isAns = state.phase === 'answering';
+
+        document.body.dataset.mod = state.mod;
+        el.modTabs.forEach(t => t.classList.toggle('active', t.dataset.mod === state.mod));
+
+        el.timerPill.style.visibility = isFree ? 'hidden' : 'visible';
+        el.hintHeaderBtn.style.display = (isFree || !isAns) ? 'none' : 'inline-flex';
+        el.hintHeaderBtn.disabled = state.hintVisible;
+        el.hintHeaderBtn.style.opacity = state.hintVisible ? '0.45' : '1';
+
+        el.questionBadge.textContent = q.badge || '';
+        el.promptSub.textContent = q.promptSub || '';
+        el.promptMain.innerHTML = q.promptMain || '';
+
+        if (state.hintVisible && !isFree && isAns) {
+          el.hintBox.textContent = `💡 ${q.hint}`;
+          el.hintBox.classList.add('visible');
+        } else {
+          el.hintBox.classList.remove('visible');
+        }
+
+        el.fretArea.style.display = state.mod === 'fret' ? 'flex' : 'none';
+        el.earArea.style.display  = state.mod === 'ear'  ? 'flex' : 'none';
+        el.eqArea.style.display   = state.mod === 'eq'   ? 'flex' : 'none';
+
+        if (state.mod === 'fret') {
+          el.statusDot.className = 'status-dot' + (isAns ? '' : ' stopped');
+          renderFretboard();
+        } else if (state.mod === 'ear') {
+          el.statusDot.className = 'status-dot' + (isAns ? '' : ' stopped');
+          el.earSlowBtn.textContent = q.sub === 'int' ? 'Harmônico' : 'Arpejo';
+        } else if (state.mod === 'eq') {
+          syncEqButtons();
+          drawEqCanvas();
+        }
+
+        el.feedbackCard.classList.toggle('visible', !isAns && !isFree);
+        renderChoices();
+      }
+
+      // ================================================================
+      // ROUND LIFECYCLE & EVALUATION
+      // ================================================================
+      function recordAttempt(ok, timeSec, plain, summary) {
+        if (ok) {
+          state.streak += 1;
+          if (state.streak > state.bestStreak) state.bestStreak = state.streak;
+        } else {
+          state.streak = 0;
+        }
+        state.history.unshift({
+          mod: state.mod,
+          plain,
+          summary,
+          time: timeSec,
+          ok
+        });
+        if (state.history.length > 150) state.history.length = 150;
+        saveState();
+      }
+
+      function startNewRound(autoPlayAudio = false) {
+        const wasEqPlaying = AudioEngine.isEqPlaying();
+        if (state.mod !== 'eq') AudioEngine.stopEq(true);
+
+        if (state.mod === 'fret') state.currentQ = genFretQuestion();
+        else if (state.mod === 'ear') state.currentQ = genEarQuestion();
+        else state.currentQ = genEqQuestion();
+
+        state.lastKey = state.currentQ.key;
+        state.phase = 'answering';
+        state.hintVisible = false;
+        state.lastTap = null;
+        state.eqGuessHz = null;
+        state.accumulatedMs = 0;
+
+        renderControls();
+        renderStats();
+        renderStage();
+        el.scrollArea.scrollTop = 0;
+
+        if (!(state.mod === 'fret' && state.currentQ.sub === 'livre')) {
+          startTimer();
+        } else {
+          stopTimer(false);
+        }
+
+        if (state.mod === 'eq') {
+          startEqAnimationLoop();
+          if (wasEqPlaying || autoPlayAudio) {
+            AudioEngine.startEq(state.currentQ.chosen.hz, state.currentQ.gain, state.eq.source, false);
+            syncEqButtons();
+          }
+        } else if (autoPlayAudio) {
+          if (state.mod === 'ear') playCurrentEarSound(false);
+          else if (state.mod === 'fret' && state.currentQ.sub === 'intervalos') {
+            AudioEngine.playGuitarNote(state.currentQ.rootMidi, 1.3, 0, 0.28);
+          }
+        }
+      }
+
+      function playCurrentEarSound(altMode = false) {
+        const q = state.currentQ;
+        if (!q || state.mod !== 'ear') return;
+        if (q.sub === 'int') {
+          AudioEngine.playInterval(q.rootMidi, q.chosen.semi, altMode ? 'harm' : q.style);
+        } else {
+          AudioEngine.playChord(q.rootMidi, q.chosen.semi, altMode);
+        }
+      }
+
+      // Evaluate Fretboard Tap
+      function handleFretTap(sIdx, fret) {
+        const q = state.currentQ;
+        if (!q || state.mod !== 'fret') return;
+        const midi = STRINGS[sIdx].openMidi + fret;
+        const pc = midi % 12;
+        const freq = midiToFreq(midi);
+
+        AudioEngine.playGuitarNote(midi, 1.45, 0, 0.28);
+
+        if (q.sub === 'livre') {
+          state.lastTap = { s: sIdx, f: fret, pc };
+          el.freeNoteBig.textContent = `${midiToNoteLabel(midi)} (${NOTES_PT[pc]})`;
+          el.freeNoteMeta.innerHTML = `${STRINGS[sIdx].full} · Casa ${fret}<br/><strong>${freq.toFixed(1).replace('.', ',')} Hz</strong>`;
+          renderFretboard();
+          return;
+        }
+
+        if (state.phase !== 'answering') return;
+
+        // In "notas" mode, ignore taps on wrong string with gentle nudge? Better: evaluate directly so accuracy is honest!
+        stopTimer(true);
+        const timeSec = Math.max(getElapsedSec(), 0.1);
+        state.lastTap = { s: sIdx, f: fret, pc };
+
+        let ok = false;
+        let userLbl = `${midiToNoteLabel(midi)} (c.${STRINGS[sIdx].num}, casa ${fret})`;
+        let correctLbl = '';
+        let detailHtml = '';
+
+        if (q.sub === 'notas') {
+          ok = (sIdx === q.strIdx && pc === q.targetPc);
+          correctLbl = `${pcDisplay(q.targetPc)} — casa(s) ${q.validFrets.join(', ')}`;
+          detailHtml = `<strong>${pcDisplay(q.targetPc)} (${NOTES_PT[q.targetPc]})</strong> na ${STRINGS[q.strIdx].full} fica na(s) casa(s) <strong>${q.validFrets.join(' e ')}</strong> (${midiToFreq(STRINGS[q.strIdx].openMidi + q.validFrets[0]).toFixed(1).replace('.', ',')} Hz).`;
+          if (sIdx !== q.strIdx) {
+            detailHtml += `<br/>Obs.: você tocou na ${STRINGS[sIdx].num}ª corda; a corda destacada era a ${STRINGS[q.strIdx].num}ª.`;
+          }
+        } else {
+          // intervalos
+          ok = q.validCells.some(c => c.s === sIdx && c.f === fret);
+          const tappedSemi = ((midi - q.rootMidi) % 12 + 12) % 12;
+          const tappedInt = INTERVALS.find(x => x.semi === (tappedSemi === 0 ? 12 : tappedSemi));
+          userLbl = `${NOTES_SHARP[pc]} (${tappedSemi === 0 && midi === q.rootMidi ? 'Tônica' : (tappedInt ? tappedInt.short : '')})`;
+          correctLbl = `${q.intObj.short} = ${pcDisplay(q.targetPc)}`;
+          detailHtml = `A <strong>${q.intObj.name}</strong> (+${q.intObj.semi} semitons) de <strong>${NOTES_SHARP[q.rootPc]}</strong> é <strong>${pcDisplay(q.targetPc)} (${NOTES_PT[q.targetPc]})</strong>. Todas as posições válidas estão marcadas em verde no braço.`;
+        }
+
+        state.phase = 'evaluated';
+        recordAttempt(ok, timeSec, q.plain, ok ? `Casa ${fret} correta` : `Tocou ${NOTES_SHARP[pc]}`);
+        renderStats();
+        renderStage();
+
+        el.feedbackCard.classList.remove('correct', 'wrong');
+        el.feedbackCard.classList.add(ok ? 'correct' : 'wrong');
+        el.verdictBadge.className = 'verdict-badge ' + (ok ? 'ok' : 'err');
+        el.verdictBadge.textContent = ok ? '✓ Na mosca!' : '✕ Quase lá!';
+        el.verdictTime.textContent = fmtTime(timeSec);
+
+        el.compareGrid.innerHTML = `
+          <div class="cmp-box"><div class="cmp-lbl">Você tocou</div><div class="cmp-val" style="color:${ok ? 'var(--green)' : 'var(--red)'};">${userLbl}</div></div>
+          <div class="cmp-box"><div class="cmp-lbl">Alvo</div><div class="cmp-val" style="color:var(--accent);">${correctLbl}</div></div>`;
+        el.detailBox.innerHTML = detailHtml;
+        el.compareAudioRow.classList.remove('visible');
+      }
+
+      // Evaluate Ear Trainer Choice
+      let lastUserChoiceObj = null;
+      function handleEarChoice(idx) {
+        const q = state.currentQ;
+        if (!q || state.mod !== 'ear' || state.phase !== 'answering') return;
+        const picked = q.pool[idx];
+        if (!picked) return;
+
+        stopTimer(true);
+        const timeSec = Math.max(getElapsedSec(), 0.1);
+        const ok = q.sub === 'int' ? (picked.semi === q.chosen.semi) : (picked.id === q.chosen.id);
+        lastUserChoiceObj = picked;
+
+        state.phase = 'evaluated';
+        recordAttempt(ok, timeSec, q.plain, ok ? 'Acertou de ouvido' : `Escolheu ${picked.short}`);
+        renderStats();
+        renderStage();
+
+        el.feedbackCard.classList.remove('correct', 'wrong');
+        el.feedbackCard.classList.add(ok ? 'correct' : 'wrong');
+        el.verdictBadge.className = 'verdict-badge ' + (ok ? 'ok' : 'err');
+        el.verdictBadge.textContent = ok ? '✓ Ouvido afiado!' : '✕ Não era esse';
+        el.verdictTime.textContent = fmtTime(timeSec);
+
+        el.compareGrid.innerHTML = `
+          <div class="cmp-box"><div class="cmp-lbl">Sua escolha</div><div class="cmp-val" style="color:${ok ? 'var(--green)' : 'var(--red)'};">${picked.name}</div></div>
+          <div class="cmp-box"><div class="cmp-lbl">Resposta correta</div><div class="cmp-val" style="color:var(--accent);">${q.chosen.name}</div></div>`;
+
+        if (q.sub === 'int') {
+          const n1 = midiToNoteLabel(q.rootMidi);
+          const n2 = midiToNoteLabel(q.rootMidi + q.chosen.semi);
+          const arrow = q.style === 'desc' ? `${n2} → ${n1}` : `${n1} → ${n2}`;
+          el.detailBox.innerHTML = `<strong>Notas tocadas:</strong> ${arrow} (${q.chosen.semi} semitons).<br/><strong>Referência musical:</strong> ${q.chosen.ref}.`;
+        } else {
+          const notes = q.chosen.semi.map(s => midiToNoteLabel(q.rootMidi + s)).join(' · ');
+          el.detailBox.innerHTML = `<strong>Fórmula:</strong> ${q.chosen.formula} (${notes}).<br/><strong>Timbre:</strong> ${q.chosen.color}`;
+        }
+
+        el.compareAudioRow.classList.add('visible');
+        el.replayUserBtn.style.display = ok ? 'none' : 'inline-flex';
+      }
+
+      // Evaluate EQ Frequency Choice
+      function handleEqChoice(idx) {
+        const q = state.currentQ;
+        if (!q || state.mod !== 'eq' || state.phase !== 'answering') return;
+        const picked = q.bands[idx];
+        if (!picked) return;
+
+        stopTimer(true);
+        const timeSec = Math.max(getElapsedSec(), 0.1);
+        const ok = picked.hz === q.chosen.hz;
+        state.eqGuessHz = picked.hz;
+
+        state.phase = 'evaluated';
+        recordAttempt(ok, timeSec, q.plain, ok ? q.chosen.zone : `Chutou ${picked.label}`);
+        renderStats();
+        renderStage();
+        drawEqCanvas();
+
+        el.feedbackCard.classList.remove('correct', 'wrong');
+        el.feedbackCard.classList.add(ok ? 'correct' : 'wrong');
+        el.verdictBadge.className = 'verdict-badge ' + (ok ? 'ok' : 'err');
+        el.verdictBadge.textContent = ok ? '✓ Banda identificada!' : '✕ Banda diferente';
+        el.verdictTime.textContent = fmtTime(timeSec);
+
+        el.compareGrid.innerHTML = `
+          <div class="cmp-box"><div class="cmp-lbl">Sua escolha</div><div class="cmp-val" style="color:${ok ? 'var(--green)' : 'var(--red)'};">${picked.label}</div></div>
+          <div class="cmp-box"><div class="cmp-lbl">Frequência real</div><div class="cmp-val" style="color:var(--accent);">${q.chosen.label} (${q.gain > 0 ? '+' : ''}${q.gain} dB)</div></div>`;
+
+        el.detailBox.innerHTML = `<strong>${q.chosen.label} — ${q.chosen.zone}:</strong> ${q.chosen.desc}<br/>Dica: continue alternando <strong>A/B</strong> acima agora que você vê a curva para fixar esse timbre.`;
+        el.compareAudioRow.classList.remove('visible');
+      }
+
+      // History Modal
+      function renderHistoryModal() {
+        const modLbls = { fret: 'Braço', ear: 'Ouvido', eq: 'EQ / Hz' };
+        if (state.history.length === 0) {
+          el.historyList.innerHTML = '<div class="history-empty">Nenhuma tentativa registrada ainda.</div>';
+          el.resetStatsBtn.style.visibility = 'hidden';
+          return;
+        }
+        el.resetStatsBtn.style.visibility = 'visible';
+        el.historyList.innerHTML = state.history.map(item => `
+          <div class="history-item">
+            <div class="h-left">
+              <span class="h-dot ${item.ok ? 'ok' : 'err'}"></span>
+              <div>
+                <div class="h-main">${item.plain}</div>
+                <div class="h-sub">${item.summary}</div>
+              </div>
+            </div>
+            <div class="h-right">
+              <div class="h-time">${fmtTime(item.time)}</div>
+              <div class="h-mod">${modLbls[item.mod] || item.mod}</div>
+            </div>
+          </div>
+        `).join('');
+      }
+
+      // ================================================================
+      // EVENT LISTENERS
+      // ================================================================
+      el.modTabs.forEach(tab => {
+        tab.addEventListener('click', () => {
+          const m = tab.dataset.mod;
+          if (m === state.mod) return;
+          AudioEngine.stopEq(true);
+          state.mod = m;
+          saveState();
+          startNewRound(false);
+        });
+      });
+
+      el.controlsContainer.addEventListener('click', (e) => {
+        const btn = e.target.closest('button[data-act]');
+        if (!btn) return;
+        const act = btn.dataset.act;
+        const val = btn.dataset.val;
+        if (act === 'fret-sub') { state.fret.sub = val; saveState(); startNewRound(false); }
+        else if (act === 'fret-max') { state.fret.maxFret = Number(val); saveState(); startNewRound(false); }
+        else if (act === 'ear-sub') { state.ear.sub = val; saveState(); startNewRound(false); }
+        else if (act === 'ear-diff') { state.ear.diff = val; saveState(); startNewRound(false); }
+        else if (act === 'ear-style') { state.ear.playStyle = val; saveState(); startNewRound(false); }
+        else if (act === 'eq-bands') { state.eq.bands = val; saveState(); startNewRound(false); }
+        else if (act === 'eq-gain') {
+          state.eq.gain = Number(val);
+          saveState();
+          startNewRound(AudioEngine.isEqPlaying());
+        } else if (act === 'eq-src') {
+          state.eq.source = val;
+          saveState();
+          renderControls();
+          if (AudioEngine.isEqPlaying() && state.currentQ) {
+            AudioEngine.startEq(state.currentQ.chosen.hz, state.currentQ.gain, state.eq.source, AudioEngine.isEqBypassed());
+            syncEqButtons();
+          }
+        }
+      });
+
+      // Fretboard taps
+      el.fbGrid.addEventListener('click', (e) => {
+        const cell = e.target.closest('.fb-cell');
+        if (!cell) return;
+        handleFretTap(Number(cell.dataset.s), Number(cell.dataset.f));
+      });
+
+      el.fretPlayRootBtn.addEventListener('click', () => {
+        if (state.currentQ && state.currentQ.rootMidi) {
+          AudioEngine.playGuitarNote(state.currentQ.rootMidi, 1.4, 0, 0.28);
+        }
+      });
+
+      // Ear buttons
+      el.earPlayBtn.addEventListener('click', () => playCurrentEarSound(false));
+      el.earSlowBtn.addEventListener('click', () => playCurrentEarSound(true));
+
+      // Replay comparison buttons
+      el.replayCorrectBtn.addEventListener('click', () => playCurrentEarSound(false));
+      el.replayUserBtn.addEventListener('click', () => {
+        const q = state.currentQ;
+        if (!q || !lastUserChoiceObj) return;
+        if (q.sub === 'int') {
+          AudioEngine.playInterval(q.rootMidi, lastUserChoiceObj.semi, q.style);
+        } else {
+          AudioEngine.playChord(q.rootMidi, lastUserChoiceObj.semi, false);
+        }
+      });
+
+      // EQ play & A/B buttons
+      el.eqTogglePlayBtn.addEventListener('click', () => {
+        if (AudioEngine.isEqPlaying()) {
+          AudioEngine.stopEq(false);
+        } else if (state.currentQ && state.currentQ.chosen) {
+          AudioEngine.startEq(state.currentQ.chosen.hz, state.currentQ.gain, state.eq.source, AudioEngine.isEqBypassed());
+        }
+        syncEqButtons();
+      });
+
+      el.eqAbBtn.addEventListener('click', () => {
+        if (!AudioEngine.isEqPlaying() && state.currentQ && state.currentQ.chosen) {
+          AudioEngine.startEq(state.currentQ.chosen.hz, state.currentQ.gain, state.eq.source, false);
+        } else {
+          AudioEngine.setEqBypass(!AudioEngine.isEqBypassed());
+        }
+        syncEqButtons();
+      });
+
+      // Choices click (Ear & EQ)
+      el.choicesGrid.addEventListener('click', (e) => {
+        const btn = e.target.closest('.opt-btn');
+        if (!btn) return;
+        const idx = Number(btn.dataset.idx);
+        if (state.mod === 'ear') handleEarChoice(idx);
+        else if (state.mod === 'eq') handleEqChoice(idx);
+      });
+
+      // Hint & Next
+      el.hintHeaderBtn.addEventListener('click', () => {
+        if (state.phase !== 'answering') return;
+        state.hintVisible = true;
+        renderStage();
+      });
+
+      el.nextBtn.addEventListener('click', () => startNewRound(true));
+
+      // History Modal
+      el.openHistoryBtn.addEventListener('click', () => {
+        renderHistoryModal();
+        el.historyModal.classList.add('open');
+      });
+      el.closeHistoryBtn.addEventListener('click', () => el.historyModal.classList.remove('open'));
+      el.historyModal.addEventListener('click', (e) => {
+        if (e.target === el.historyModal) el.historyModal.classList.remove('open');
+      });
+      el.resetStatsBtn.addEventListener('click', () => {
+        if (!confirm('Zerar todo o histórico e recorde de sequência?')) return;
+        state.history = [];
+        state.streak = 0;
+        state.bestStreak = 0;
+        saveState();
+        renderStats();
+        renderHistoryModal();
+      });
+
+      // Stop continuous EQ audio when switching apps or locking iPhone
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) {
+          AudioEngine.stopEq(true);
+          syncEqButtons();
+        }
+      });
+
+      // Service Worker Registration
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('./sw.js')
+            .then(() => {
+              navigator.serviceWorker.ready.then(() => {
+                el.offlineBadge.classList.add('visible');
+              });
+            })
+            .catch(() => {});
+        });
+      }
+
+      // Boot
+      loadState();
+      startNewRound(false);
+    })();
+  </script>
+</body>
+</html>
